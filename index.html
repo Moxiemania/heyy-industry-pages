@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,300;12..96,400;12..96,500&family=Figtree:wght@400;500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="styles.css?v=4">
 </head>
 <body>
 
@@ -189,6 +189,7 @@
       <div class="card">
         <div class="card__top"><img class="av-img" src="assets/nora.svg" alt=""><b>Nora</b><small>Live Chat</small></div>
         <p class="bubble bubble--in">How do I freeze my card?</p>
+        <span class="typing"><i></i><i></i><i></i></span>
         <p class="bubble">Open the app, go to Cards, then tap <b>Freeze</b>. Want me to connect you with someone to report it lost?</p>
         <div class="handoff-line"><span class="av av--p">S</span>Sarah joined the chat</div>
       </div>
@@ -298,6 +299,44 @@
   const play = row => { row.classList.remove('is-playing'); void row.offsetWidth; row.classList.add('is-playing'); };
   const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { play(e.target); io.unobserve(e.target); } }), { threshold: .45 });
   document.querySelectorAll('.why__row').forEach(row => { io.observe(row); row.addEventListener('mouseenter', () => play(row)); });
+
+  // Journey panels: number each piece, build the card when its step opens / scrolls in,
+  // count the campaign numbers up, and gently cycle steps until the visitor picks one
+  const parts = '.card__top, .fields > div, .checks li, .bubble, .mini__chips span, .handoff-line, .stats > div, .bar';
+  panels.forEach(p => p.querySelectorAll(parts).forEach((el, i) => { el.classList.add('ji'); el.style.setProperty('--i', i); }));
+  const countUp = p => p.querySelectorAll('.stats b').forEach(b => {
+    const end = b.dataset.end || (b.dataset.end = b.textContent), n = parseFloat(end.replace(/,/g, '')), pct = end.includes('%');
+    const t0 = performance.now(), dur = 1200;
+    const step = t => { const k = Math.min(1, (t - t0 - 500) / dur); const v = Math.round(n * (k < 0 ? 0 : 1 - Math.pow(1 - k, 3)));
+      b.textContent = v.toLocaleString('en-US') + (pct ? '%' : ''); if (k < 1) requestAnimationFrame(step); };
+    requestAnimationFrame(step);
+  });
+  const playPanel = p => { p.querySelectorAll('.typing').forEach(t => t.classList.remove('done')); p.classList.remove('play'); void p.offsetWidth; p.classList.add('play'); countUp(p); };
+  const journey = document.querySelector('.journey__visual');
+  journey.querySelectorAll('.typing').forEach(t => t.addEventListener('animationend', e => { if (e.animationName === 'typingShow') t.classList.add('done'); }));
+  items.forEach(d => d.addEventListener('toggle', () => { if (d.open) { const p = journey.querySelector(`.panel[data-panel="${d.dataset.panel}"]`); if (p) playPanel(p); } }));
+  let auto = null, userPicked = false;
+  const next = () => { const i = [...items].findIndex(x => x.open); items[(i + 1) % items.length].open = true; };
+  const startAuto = () => { if (!userPicked && !auto && !matchMedia('(max-width: 1080px)').matches && !matchMedia('(prefers-reduced-motion: reduce)').matches) auto = setInterval(next, 6000); };
+  const stopAuto = () => { clearInterval(auto); auto = null; };
+  document.querySelectorAll('.acc__item summary').forEach(s => s.addEventListener('click', () => { userPicked = true; stopAuto(); }));
+  journey.addEventListener('mouseenter', stopAuto); journey.addEventListener('mouseleave', startAuto);
+  new IntersectionObserver(es => es.forEach(e => {
+    if (e.isIntersecting) { if (!journey.dataset.seen) { journey.dataset.seen = 1; playPanel(journey.querySelector('.panel.is-on')); } startAuto(); }
+    else stopAuto();
+  }), { threshold: .4 }).observe(journey);
+
+  // Stacked layout (tablet/phone): the card lives inside the open step, right under its
+  // paragraph, so it is seen when tapped; on wide screens it goes back to its column.
+  const stacked = matchMedia('(max-width: 1080px)');
+  const home = journey.parentNode, homeNext = journey.nextSibling;
+  const placeCard = () => {
+    if (stacked.matches) { const open = [...items].find(x => x.open); if (open && journey.parentNode !== open) open.appendChild(journey); }
+    else if (journey.parentNode !== home) home.insertBefore(journey, homeNext);
+  };
+  items.forEach(d => d.addEventListener('toggle', () => { if (d.open) placeCard(); }));
+  stacked.addEventListener('change', () => { placeCard(); if (stacked.matches) stopAuto(); });
+  placeCard();
 </script>
 </body>
 </html>
