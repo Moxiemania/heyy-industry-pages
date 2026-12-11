@@ -568,3 +568,4 @@ h2 { font-size: clamp(34px, 4.4vw, 56px); line-height: 1.05; letter-spacing: -0.
 }
 @media (max-width: 1080px) { .acc__item .journey__visual .card { width: 100%; max-width: 360px; } }
 .typing.done { display: none; }
+.acc__item[open]::before { content: none; }
